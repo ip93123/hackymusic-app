@@ -54,6 +54,7 @@ fun HomeScreen(
   onOpenMix: (MixPreset) -> Unit,
   onOpenImportDialog: () -> Unit,
   onOpenSignIn: () -> Unit,
+  onOpenAppearance: () -> Unit,
   onRequestAudioPermission: () -> Unit,
   onRefreshHome: () -> Unit
 ) {
@@ -95,27 +96,39 @@ fun HomeScreen(
         }
         Box(
           modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .size(34.dp)
+            .clip(CircleShape)
             .background(HackyColors.SurfaceElevated)
-            .border(1.dp, HackyColors.Border, RoundedCornerShape(999.dp))
-            .clickable { onOpenImportDialog() }
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .border(1.dp, HackyColors.Border, CircleShape)
+            .clickable { onOpenAppearance() },
+          contentAlignment = Alignment.Center
         ) {
-          Text("Import", color = HackyColors.SpotifyGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+          PaletteGlyph(color = HackyColors.Accent, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(8.dp))
         Box(
           modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (isSignedIn) Color(0xFF1D2C44) else HackyColors.SurfaceElevated)
+            .background(HackyColors.SurfaceElevated)
+            .border(1.dp, HackyColors.Border, RoundedCornerShape(999.dp))
+            .clickable { onOpenImportDialog() }
+            .padding(horizontal = 11.dp, vertical = 7.dp)
+        ) {
+          Text("Import", color = HackyColors.SpotifyGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.width(7.dp))
+        Box(
+          modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (isSignedIn) HackyColors.Accent.copy(alpha = 0.18f) else HackyColors.SurfaceElevated)
             .border(1.dp, if (isSignedIn) HackyColors.Accent else HackyColors.Border, RoundedCornerShape(999.dp))
             .clickable { onOpenSignIn() }
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(horizontal = 11.dp, vertical = 7.dp)
         ) {
           Text(
             text = if (isSignedIn) "Synced" else "Sign in",
             color = if (isSignedIn) HackyColors.Accent else HackyColors.TextPrimary,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
           )
         }

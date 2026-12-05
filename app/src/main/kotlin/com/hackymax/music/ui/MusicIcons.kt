@@ -217,3 +217,40 @@ fun CloseGlyph(color: Color, modifier: Modifier = Modifier) {
     drawLine(color, Offset(w * 0.78f, h * 0.22f), Offset(w * 0.22f, h * 0.78f), sw, StrokeCap.Round)
   }
 }
+
+@Composable
+fun PaletteGlyph(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier) {
+    val w = size.width; val h = size.height; val sw = w * 0.09f
+    drawCircle(color, radius = w * 0.36f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(width = sw))
+    drawCircle(color, radius = w * 0.075f, center = Offset(w * 0.36f, h * 0.42f))
+    drawCircle(color, radius = w * 0.075f, center = Offset(w * 0.52f, h * 0.31f))
+    drawCircle(color, radius = w * 0.075f, center = Offset(w * 0.66f, h * 0.45f))
+    drawCircle(color, radius = w * 0.075f, center = Offset(w * 0.50f, h * 0.64f))
+  }
+}
+
+@Composable
+fun ShareGlyph(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier) {
+    val w = size.width; val h = size.height; val sw = w * 0.09f
+    val c1 = Offset(w * 0.72f, h * 0.24f)
+    val c2 = Offset(w * 0.26f, h * 0.50f)
+    val c3 = Offset(w * 0.72f, h * 0.76f)
+    drawLine(color, c2, c1, sw, StrokeCap.Round)
+    drawLine(color, c2, c3, sw, StrokeCap.Round)
+    drawCircle(color, radius = w * 0.11f, center = c1)
+    drawCircle(color, radius = w * 0.11f, center = c2)
+    drawCircle(color, radius = w * 0.11f, center = c3)
+  }
+}
+
+@Composable
+fun DiscGlyph(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier) {
+    val w = size.width; val h = size.height; val sw = w * 0.09f
+    val c = Offset(w * 0.5f, h * 0.5f)
+    drawCircle(color, radius = w * 0.38f, center = c, style = Stroke(width = sw))
+    drawCircle(color, radius = w * 0.12f, center = c, style = Stroke(width = sw * 0.9f))
+  }
+}

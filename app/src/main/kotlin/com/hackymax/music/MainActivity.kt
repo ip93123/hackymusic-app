@@ -21,6 +21,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,6 +74,7 @@ import com.hackymax.music.model.PlayerUiState
 import com.hackymax.music.model.UpdateReleaseInfo
 import com.hackymax.music.network.SelfUpdater
 import com.hackymax.music.network.YtMusicClient
+import com.hackymax.music.ui.AppearanceSettingsSheet
 import com.hackymax.music.ui.ArtworkBox
 import com.hackymax.music.ui.DynamicArtPalette
 import com.hackymax.music.ui.HackyColors
@@ -79,6 +83,7 @@ import com.hackymax.music.ui.HomeScreen
 import com.hackymax.music.ui.ImportPlaylistDialog
 import com.hackymax.music.ui.LibraryGlyph
 import com.hackymax.music.ui.LibraryScreen
+import com.hackymax.music.ui.MusicaAppearance
 import com.hackymax.music.ui.NextGlyph
 import com.hackymax.music.ui.NowPlayingScreen
 import com.hackymax.music.ui.PauseGlyph
@@ -100,6 +105,7 @@ class MainActivity : ComponentActivity() {
   private var pendingImportUrl by mutableStateOf<String?>(null)
   private var showNowPlaying by mutableStateOf(false)
   private var showSignInOverlay by mutableStateOf(false)
+  private var showAppearanceSheet by mutableStateOf(false)
 
   private val permissionLauncher = registerForActivityResult(
     ActivityResultContracts.RequestMultiplePermissions()
@@ -113,6 +119,7 @@ class MainActivity : ComponentActivity() {
       statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
     )
+    MusicaAppearance.load(this)
     hasAudioPermission = checkAudioPermission()
     handleIncomingIntent(intent)
     requestStartupPermissions()
@@ -120,6 +127,7 @@ class MainActivity : ComponentActivity() {
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
         when {
+          showAppearanceSheet -> showAppearanceSheet = false
           showSignInOverlay -> showSignInOverlay = false
           showNowPlaying -> showNowPlaying = false
           MusicPlayerController.state.value.isPlaying -> moveTaskToBack(true)
@@ -186,7 +194,14 @@ class MainActivity : ComponentActivity() {
   @Composable
   private fun HackyMusicRoot() {
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
     val playerState by MusicPlayerController.state.collectAsState()
+
+    LaunchedEffect(showNowPlaying, showAppearanceSheet) {
+      if (showNowPlaying || showAppearanceSheet) {
+        focusManager.clearFocus(force = true)
+      }
+    }
     val downloadProgress by OfflineVaultManager.downloadProgress.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0=Home, 1=Search, 2=Library, 3=Wrapped
@@ -236,7 +251,7 @@ class MainActivity : ComponentActivity() {
       refreshDbState()
       refreshHome()
       scanLocal()
-      availableUpdate = SelfUpdater.checkForUpdate("1.1.0")
+      availableUpdate = SelfUpdater.checkForUpdate("1.2.0")
     }
 
     LaunchedEffect(hasAudioPermission) {
@@ -290,6 +305,7 @@ class MainActivity : ComponentActivity() {
               showImportDialog = true
             },
             onOpenSignIn = { showSignInOverlay = true },
+            onOpenAppearance = { showAppearanceSheet = true },
             onRequestAudioPermission = { requestAudioPermission() },
             onRefreshHome = { refreshHome() }
           )
@@ -366,7 +382,8 @@ class MainActivity : ComponentActivity() {
             state = playerState,
             onOpenNowPlaying = { showNowPlaying = true },
             onTogglePlay = { MusicPlayerController.togglePlayPause(this@MainActivity) },
-            onNext = { MusicPlayerController.skipNext(this@MainActivity) }
+            onNext = { MusicPlayerController.skipNext(this@MainActivity) },
+            onPrev = { MusicPlayerController.skipPrev(this@MainActivity) }
           )
         }
         BottomNavBar(selectedTab = selectedTab, onSelect = { selectedTab = it })
@@ -394,8 +411,22 @@ class MainActivity : ComponentActivity() {
           onToggleFavorite = {
             MusicPlayerController.toggleFavoriteCurrent(this@MainActivity)
             refreshDbState()
-          }
+          },
+          onOpenAppearance = { showAppearanceSheet = true }
         )
+      }
+
+      // Themes & Player Style Appearance Sheet
+      if (showAppearanceSheet) {
+        Box(modifier = Modifier.fillMaxSize().zIndex(28f).navigationBarsPadding()) {
+          AppearanceSettingsSheet(
+            visualizerEnabled = playerState.dsp.visualizerEnabled,
+            onToggleVisualizer = { on ->
+              MusicPlayerController.updateDsp(this@MainActivity) { it.copy(visualizerEnabled = on) }
+            },
+            onDismiss = { showAppearanceSheet = false }
+          )
+        }
       }
 
       // In-App Google / YT Music Sign-In WebView
@@ -442,21 +473,33 @@ private fun FloatingMiniPlayer(
   state: PlayerUiState,
   onOpenNowPlaying: () -> Unit,
   onTogglePlay: () -> Unit,
-  onNext: () -> Unit
+  onNext: () -> Unit,
+  onPrev: () -> Unit
 ) {
   val track = state.currentTrack ?: return
   var pal by remember(track.id) { mutableStateOf(DynamicArtPalette()) }
   val frac = if (state.durationMs > 0L) (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+  var swipeAccum = 0f
 
   Column(
     modifier = Modifier
       .fillMaxWidth()
       .padding(horizontal = 10.dp, vertical = 4.dp)
-      .clip(RoundedCornerShape(16.dp))
+      .clip(RoundedCornerShape(18.dp))
       .background(
         Brush.horizontalGradient(listOf(pal.primary.copy(alpha = 0.88f), HackyColors.SurfaceElevated))
       )
-      .border(1.dp, ComposeColor.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+      .border(1.dp, ComposeColor.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+      .pointerInput(track.id) {
+        detectHorizontalDragGestures(
+          onDragStart = { swipeAccum = 0f },
+          onHorizontalDrag = { _, amt -> swipeAccum += amt },
+          onDragEnd = {
+            if (swipeAccum < -90f) onNext()
+            else if (swipeAccum > 90f) onPrev()
+          }
+        )
+      }
       .clickable(onClick = onOpenNowPlaying)
       .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)
   ) {

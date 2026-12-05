@@ -17,16 +17,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Brush
+import com.hackymax.music.audio.MusicPlayerController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -384,4 +392,205 @@ fun SelfUpdateDialog(
       }
     }
   )
+}
+
+@Composable
+fun AppearanceSettingsSheet(
+  visualizerEnabled: Boolean,
+  onToggleVisualizer: (Boolean) -> Unit,
+  onDismiss: () -> Unit
+) {
+  val context = LocalContext.current
+  val currentTheme = MusicaAppearance.currentTheme
+  val currentStyle = MusicaAppearance.nowPlayingStyle
+
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(Color.Black.copy(alpha = 0.68f))
+      .clickable { onDismiss() },
+    contentAlignment = Alignment.BottomCenter
+  ) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+        .background(HackyColors.Surface)
+        .border(1.dp, HackyColors.Border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+        .clickable(enabled = true, onClick = {})
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 20.dp, vertical = 18.dp)
+    ) {
+      // Grab handle
+      Box(
+        modifier = Modifier
+          .align(Alignment.CenterHorizontally)
+          .width(42.dp)
+          .height(4.dp)
+          .clip(RoundedCornerShape(99.dp))
+          .background(HackyColors.Border)
+      )
+      Spacer(Modifier.height(14.dp))
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Column {
+          Text("Themes & Player Style", color = HackyColors.TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+          Text("Personalize Musica's look and playback feel", color = HackyColors.TextSecondary, fontSize = 12.sp)
+        }
+        Box(
+          modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(HackyColors.SurfaceElevated)
+            .clickable { onDismiss() },
+          contentAlignment = Alignment.Center
+        ) {
+          CloseGlyph(color = HackyColors.TextPrimary, modifier = Modifier.size(14.dp))
+        }
+      }
+
+      Spacer(Modifier.height(18.dp))
+      Text("App Theme", color = HackyColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+      Spacer(Modifier.height(10.dp))
+
+      val themes = AppThemeId.entries
+      themes.chunked(2).forEach { rowItems ->
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+          rowItems.forEach { theme ->
+            val selected = theme == currentTheme
+            Row(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) theme.accent.copy(alpha = 0.16f) else HackyColors.SurfaceElevated)
+                .border(
+                  width = if (selected) 1.5.dp else 1.dp,
+                  color = if (selected) theme.accent else HackyColors.Border,
+                  shape = RoundedCornerShape(16.dp)
+                )
+                .clickable { MusicaAppearance.setTheme(context, theme) }
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Box(
+                modifier = Modifier
+                  .size(28.dp)
+                  .clip(CircleShape)
+                  .background(Brush.linearGradient(listOf(theme.accent, theme.accentWarm)))
+                  .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+              )
+              Spacer(Modifier.width(10.dp))
+              Column(modifier = Modifier.weight(1f)) {
+                Text(theme.title, color = HackyColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(theme.subtitle, color = HackyColors.TextSecondary, fontSize = 10.sp, maxLines = 1)
+              }
+            }
+          }
+        }
+        Spacer(Modifier.height(10.dp))
+      }
+
+      Spacer(Modifier.height(10.dp))
+      Text("Now Playing Theme", color = HackyColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+      Spacer(Modifier.height(10.dp))
+
+      NowPlayingStyle.entries.chunked(2).forEach { rowStyles ->
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+          rowStyles.forEach { style ->
+            val selected = style == currentStyle
+            Column(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) HackyColors.Accent.copy(alpha = 0.18f) else HackyColors.SurfaceElevated)
+                .border(
+                  width = if (selected) 1.5.dp else 1.dp,
+                  color = if (selected) HackyColors.Accent else HackyColors.Border,
+                  shape = RoundedCornerShape(16.dp)
+                )
+                .clickable { MusicaAppearance.setNowPlayingStyle(context, style) }
+                .padding(horizontal = 12.dp, vertical = 11.dp)
+            ) {
+              Text(style.title, color = if (selected) HackyColors.Accent else HackyColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+              Spacer(Modifier.height(2.dp))
+              Text(style.subtitle, color = HackyColors.TextSecondary, fontSize = 10.sp, maxLines = 1)
+            }
+          }
+        }
+        Spacer(Modifier.height(10.dp))
+      }
+
+      Spacer(Modifier.height(8.dp))
+      Text("Player Experience", color = HackyColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+      Spacer(Modifier.height(6.dp))
+
+      AppearanceToggleRow(
+        title = "Expressive Wave Seekbar",
+        subtitle = "Animated squiggly progress bar while playing",
+        checked = MusicaAppearance.wavySeekbar,
+        onCheckedChange = { MusicaAppearance.setWavySeekbar(context, it) }
+      )
+      AppearanceToggleRow(
+        title = "Audio-Reactive Visualizer",
+        subtitle = "24-band live spectrum bars on artwork",
+        checked = visualizerEnabled,
+        onCheckedChange = onToggleVisualizer
+      )
+      AppearanceToggleRow(
+        title = "Haptic Touch Feedback",
+        subtitle = "Tactile pulse on play, skip & like",
+        checked = MusicaAppearance.hapticsEnabled,
+        onCheckedChange = { MusicaAppearance.setHapticsEnabled(context, it) }
+      )
+      AppearanceToggleRow(
+        title = "Keep Screen On in Player",
+        subtitle = "Ideal for synced lyrics & vinyl mode",
+        checked = MusicaAppearance.keepScreenOnInPlayer,
+        onCheckedChange = { MusicaAppearance.setKeepScreenOn(context, it) }
+      )
+
+      Spacer(Modifier.height(12.dp))
+    }
+  }
+}
+
+@Composable
+private fun AppearanceToggleRow(
+  title: String,
+  subtitle: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit
+) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(vertical = 5.dp),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+      Text(title, color = HackyColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+      Text(subtitle, color = HackyColors.TextSecondary, fontSize = 11.sp)
+    }
+    Switch(
+      checked = checked,
+      onCheckedChange = onCheckedChange,
+      colors = SwitchDefaults.colors(
+        checkedThumbColor = Color(0xFF0A0B10),
+        checkedTrackColor = HackyColors.Accent,
+        uncheckedThumbColor = HackyColors.TextSecondary,
+        uncheckedTrackColor = HackyColors.SurfaceElevated
+      )
+    )
+  }
 }
