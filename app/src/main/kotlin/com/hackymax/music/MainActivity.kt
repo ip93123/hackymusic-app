@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -120,6 +121,7 @@ class MainActivity : ComponentActivity() {
       navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
     )
     MusicaAppearance.load(this)
+    MusicPlayerController.init(this)
     hasAudioPermission = checkAudioPermission()
     handleIncomingIntent(intent)
     requestStartupPermissions()
@@ -251,7 +253,7 @@ class MainActivity : ComponentActivity() {
       refreshDbState()
       refreshHome()
       scanLocal()
-      availableUpdate = SelfUpdater.checkForUpdate("1.2.0")
+      availableUpdate = SelfUpdater.checkForUpdate("1.3.0")
     }
 
     LaunchedEffect(hasAudioPermission) {
@@ -312,10 +314,15 @@ class MainActivity : ComponentActivity() {
           1 -> SearchScreen(
             localTracks = localTracks,
             currentTrackId = playerState.currentTrack?.id,
+            hasActiveQueue = playerState.currentTrack != null,
             downloadProgress = downloadProgress,
             onPlayQueue = { q, idx ->
               MusicPlayerController.playQueue(this@MainActivity, q, idx)
               showNowPlaying = true
+            },
+            onPlayNext = { tr ->
+              MusicPlayerController.playNextInQueue(tr)
+              Toast.makeText(this@MainActivity, "Playing \"${tr.title}\" next", Toast.LENGTH_SHORT).show()
             },
             onDownloadTrack = { tr ->
               OfflineVaultManager.downloadTrack(this@MainActivity, tr) { refreshDbState() }
@@ -331,6 +338,7 @@ class MainActivity : ComponentActivity() {
             downloads = downloads,
             localTracks = localTracks,
             currentTrackId = playerState.currentTrack?.id,
+            hasActiveQueue = playerState.currentTrack != null,
             downloadProgress = downloadProgress,
             onLoadPlaylistTracks = { id -> HackyMusicDb.get(this@MainActivity).getPlaylistTracks(id) },
             onDeletePlaylist = { id ->
@@ -340,6 +348,10 @@ class MainActivity : ComponentActivity() {
             onPlayQueue = { q, idx ->
               MusicPlayerController.playQueue(this@MainActivity, q, idx)
               showNowPlaying = true
+            },
+            onPlayNext = { tr ->
+              MusicPlayerController.playNextInQueue(tr)
+              Toast.makeText(this@MainActivity, "Playing \"${tr.title}\" next", Toast.LENGTH_SHORT).show()
             },
             onDownloadTrack = { tr ->
               OfflineVaultManager.downloadTrack(this@MainActivity, tr) { refreshDbState() }

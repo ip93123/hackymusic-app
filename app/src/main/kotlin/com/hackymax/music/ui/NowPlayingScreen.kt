@@ -618,12 +618,18 @@ fun NowPlayingScreen(
           )
           Spacer(Modifier.height(2.dp))
           Text(
-            text = state.errorMessage ?: track.artist,
-            color = if (state.errorMessage != null) Color(0xFFFF6E6E) else Color(0xFFC2C8DC),
+            text = state.errorMessage?.let { "$it • Tap to retry" } ?: track.artist,
+            color = if (state.errorMessage != null) Color(0xFFFF7A7A) else Color(0xFFC2C8DC),
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (state.errorMessage != null) {
+              Modifier.clickable {
+                pulseHaptic()
+                MusicPlayerController.togglePlayPause(context)
+              }
+            } else Modifier
           )
         }
         Spacer(Modifier.width(10.dp))

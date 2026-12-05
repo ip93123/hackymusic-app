@@ -21,10 +21,68 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
 object MusicPlayerController {
+  private const val PREFS_NAME = "musica_player_prefs"
   private val _state = MutableStateFlow(PlayerUiState())
   val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
   private val bitmapCache = ConcurrentHashMap<String, Bitmap>()
+  private var prefsLoaded = false
+  private var appCtx: Context? = null
+
+  fun init(context: Context) {
+    val ctx = context.applicationContext
+    appCtx = ctx
+    if (prefsLoaded) return
+    prefsLoaded = true
+    try {
+      val sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+      val shuffle = sp.getBoolean("shuffle", false)
+      val repName = sp.getString("repeat", RepeatMode.OFF.name)
+      val repeat = RepeatMode.entries.firstOrNull { it.name == repName } ?: RepeatMode.OFF
+      val presetName = sp.getString("dsp_preset", DspPreset.FLAT.name)
+      val preset = DspPreset.entries.firstOrNull { it.name == presetName } ?: DspPreset.FLAT
+      val eqBandsStr = sp.getString("dsp_eq_bands", null)
+      val eqBands = eqBandsStr?.split(",")?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 10 }
+        ?: preset.eqBandsDb
+      val dsp = DspSettings(
+        preset = preset,
+        eqEnabled = sp.getBoolean("dsp_eq_enabled", false),
+        eqBandsDb = eqBands,
+        bassBoostStrength = sp.getInt("dsp_bass", 0).coerceIn(0, 1000),
+        reverbPreset = sp.getInt("dsp_reverb", 0).coerceIn(0, 3),
+        speed = sp.getFloat("dsp_speed", 1.0f).coerceIn(0.55f, 1.65f),
+        pitch = sp.getFloat("dsp_pitch", 1.0f).coerceIn(0.65f, 1.45f),
+        normalizeAudio = sp.getBoolean("dsp_norm", false),
+        audio8dEnabled = sp.getBoolean("dsp_8d", false),
+        crossfadeSeconds = sp.getInt("dsp_crossfade", 0).coerceIn(0, 12),
+        visualizerEnabled = sp.getBoolean("dsp_visualizer", true)
+      )
+      _state.update { it.copy(shuffleEnabled = shuffle, repeatMode = repeat, dsp = dsp) }
+    } catch (_: Exception) {}
+  }
+
+  private fun savePrefs(context: Context? = appCtx) {
+    val ctx = context?.applicationContext ?: return
+    val st = _state.value
+    val d = st.dsp
+    runCatching {
+      ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        .putBoolean("shuffle", st.shuffleEnabled)
+        .putString("repeat", st.repeatMode.name)
+        .putString("dsp_preset", d.preset.name)
+        .putBoolean("dsp_eq_enabled", d.eqEnabled)
+        .putString("dsp_eq_bands", d.eqBandsDb.joinToString(","))
+        .putInt("dsp_bass", d.bassBoostStrength)
+        .putInt("dsp_reverb", d.reverbPreset)
+        .putFloat("dsp_speed", d.speed)
+        .putFloat("dsp_pitch", d.pitch)
+        .putBoolean("dsp_norm", d.normalizeAudio)
+        .putBoolean("dsp_8d", d.audio8dEnabled)
+        .putInt("dsp_crossfade", d.crossfadeSeconds)
+        .putBoolean("dsp_visualizer", d.visualizerEnabled)
+        .apply()
+    }
+  }
 
   internal fun updateState(transform: (PlayerUiState) -> PlayerUiState) {
     _state.update(transform)
@@ -94,6 +152,7 @@ object MusicPlayerController {
 
   fun toggleShuffle() {
     _state.update { it.copy(shuffleEnabled = !it.shuffleEnabled) }
+    savePrefs()
   }
 
   fun cycleRepeat() {
@@ -105,11 +164,14 @@ object MusicPlayerController {
       }
       st.copy(repeatMode = next)
     }
+    savePrefs()
   }
 
   fun updateDsp(context: Context, transform: (DspSettings) -> DspSettings) {
+    appCtx = context.applicationContext
     val nextDsp = transform(_state.value.dsp)
     _state.update { it.copy(dsp = nextDsp) }
+    savePrefs(context)
     HackyMusicService.applyDspNow(context)
   }
 

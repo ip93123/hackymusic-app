@@ -88,8 +88,15 @@ fun HomeScreen(
             fontSize = 21.sp,
             fontWeight = FontWeight.ExtraBold
           )
+          val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+          val greeting = when (hour) {
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            in 17..21 -> "Good evening"
+            else -> "Late night vibes"
+          }
           Text(
-            text = if (isSignedIn) "Account Synced • Ad-Free" else "Ad-Free • Local + YT Music + Spotify",
+            text = if (isSignedIn) "$greeting • Synced" else "$greeting • Ad-Free",
             color = HackyColors.TextSecondary,
             fontSize = 11.sp
           )
@@ -285,6 +292,30 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(18.dp))
       }
+      item {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          Box(
+            modifier = Modifier
+              .clip(RoundedCornerShape(999.dp))
+              .background(HackyColors.SurfaceElevated)
+              .border(1.dp, HackyColors.Border, RoundedCornerShape(999.dp))
+              .clickable { onRefreshHome() }
+              .padding(horizontal = 16.dp, vertical = 8.dp)
+          ) {
+            Text(
+              text = if (isLoadingHome) "Refreshing feed..." else "Refresh Recommendations",
+              color = HackyColors.TextSecondary,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold
+            )
+          }
+        }
+      }
     }
   }
 }
@@ -349,13 +380,14 @@ fun TrackListRow(
   isCurrent: Boolean = false,
   downloadProgress: Float? = null,
   onClick: () -> Unit,
+  onPlayNext: (() -> Unit)? = null,
   onDownloadClick: (() -> Unit)? = null
 ) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
       .clickable(onClick = onClick)
-      .background(if (isCurrent) Color(0xFF1A2236) else Color.Transparent)
+      .background(if (isCurrent) HackyColors.Accent.copy(alpha = 0.14f) else Color.Transparent)
       .padding(horizontal = 16.dp, vertical = 9.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
@@ -387,6 +419,20 @@ fun TrackListRow(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
       )
+    }
+    if (onPlayNext != null && !isCurrent) {
+      Spacer(Modifier.width(6.dp))
+      Box(
+        modifier = Modifier
+          .clip(RoundedCornerShape(8.dp))
+          .background(HackyColors.SurfaceElevated)
+          .border(1.dp, HackyColors.Border, RoundedCornerShape(8.dp))
+          .clickable(onClick = onPlayNext)
+          .padding(horizontal = 7.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+      ) {
+        Text("+Next", color = HackyColors.TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+      }
     }
     if (onDownloadClick != null && !track.isLocal) {
       Spacer(Modifier.width(8.dp))

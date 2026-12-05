@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.media.AudioAttributes
@@ -134,6 +136,18 @@ class HackyMusicService : Service() {
   private var sleepDeadlineElapsedMs = 0L
   private var sleepStopAtTrackEnd = false
   private var crossfadeTriggeredForGen = -1
+  private var pausedByTransientFocusLoss = false
+  private var pendingResumeSeekMs = 0L
+  private var noisyReceiverRegistered = false
+
+  private val becomingNoisyReceiver = object : BroadcastReceiver() {
+    override fun onReceive(context: Context?, intent: Intent?) {
+      if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+        pausedByTransientFocusLoss = false
+        pausePlayback()
+      }
+    }
+  }
 
   private val progressTicker = object : Runnable {
     override fun run() {
@@ -200,11 +214,22 @@ class HackyMusicService : Service() {
 
   override fun onCreate() {
     super.onCreate()
+    MusicPlayerController.init(applicationContext)
     ensureChannel()
     pcmProcessor = HackyPcmDspProcessor { levels ->
       MusicPlayerController.updateState { it.copy(visualizerLevels = levels) }
     }
     initMediaSession()
+    try {
+      val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        registerReceiver(becomingNoisyReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+      } else {
+        @Suppress("DEPRECATION")
+        registerReceiver(becomingNoisyReceiver, filter)
+      }
+      noisyReceiverRegistered = true
+    } catch (_: Exception) {}
     startFg(buildNotification(isPlaying = false))
   }
 
@@ -419,6 +444,13 @@ class HackyMusicService : Service() {
         if (playbackState == Player.STATE_READY) {
           effectsRack.attachToSession(player.audioSessionId, MusicPlayerController.state.value.dsp)
           val dur = player.duration.let { if (it > 0L && it != C.TIME_UNSET) it else track.durationMs }
+          if (pendingResumeSeekMs > 2000L && (dur <= 0L || pendingResumeSeekMs < dur - 2000L)) {
+            val seekTarget = pendingResumeSeekMs
+            pendingResumeSeekMs = 0L
+            player.seekTo(seekTarget)
+          } else {
+            pendingResumeSeekMs = 0L
+          }
           if (dur > 0L) {
             MusicPlayerController.updateState { it.copy(durationMs = dur, isLoading = false) }
             updateMediaMetadata(track, dur)
@@ -457,7 +489,12 @@ class HackyMusicService : Service() {
           it.copy(isLoading = false, isPlaying = isPlaying, positionMs = pos, durationMs = dur, errorMessage = null)
         }
         updateMediaSessionState(isPlaying, pos)
-        startFg(buildNotification(isPlaying))
+        if (isPlaying) {
+          startFg(buildNotification(true))
+        } else {
+          runCatching { stopForeground(STOP_FOREGROUND_DETACH) }
+          refreshNotification(false)
+        }
       }
 
       override fun onPlayerError(error: PlaybackException) {
@@ -491,27 +528,39 @@ class HackyMusicService : Service() {
   }
 
   private fun resumePlayback() {
+    pausedByTransientFocusLoss = false
     val p = exoPlayer
-    if (p == null) {
-      val idx = MusicPlayerController.state.value.currentIndex
-      if (idx >= 0) playAtIndex(idx)
+    val st = MusicPlayerController.state.value
+    val needsReload = p == null ||
+      p.playbackState == Player.STATE_IDLE ||
+      p.playerError != null ||
+      st.errorMessage != null
+    if (needsReload) {
+      val idx = st.currentIndex
+      if (idx >= 0) {
+        pendingResumeSeekMs = st.positionMs
+        playAtIndex(idx)
+      }
       return
     }
     requestAudioFocus()
     p.volume = 1.0f
     p.play()
     acquireWakeLock()
+    startFg(buildNotification(true))
     mainHandler.removeCallbacks(progressTicker)
     mainHandler.post(progressTicker)
   }
 
-  private fun pausePlayback() {
+  private fun pausePlayback(fromTransientFocusLoss: Boolean = false) {
+    if (!fromTransientFocusLoss) pausedByTransientFocusLoss = false
     val p = exoPlayer ?: return
     p.pause()
     releaseWakeLock()
     val pos = p.currentPosition.coerceAtLeast(0L)
     MusicPlayerController.updateState { it.copy(isPlaying = false, positionMs = pos) }
     updateMediaSessionState(false, pos)
+    runCatching { stopForeground(STOP_FOREGROUND_DETACH) }
     refreshNotification(false)
   }
 
@@ -706,9 +755,25 @@ class HackyMusicService : Service() {
           )
           .setOnAudioFocusChangeListener { change ->
             when (change) {
-              AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pausePlayback()
+              AudioManager.AUDIOFOCUS_LOSS -> {
+                pausedByTransientFocusLoss = false
+                pausePlayback()
+              }
+              AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                val wasPlaying = runCatching { exoPlayer?.isPlaying == true }.getOrDefault(false)
+                if (wasPlaying) {
+                  pausedByTransientFocusLoss = true
+                  pausePlayback(fromTransientFocusLoss = true)
+                }
+              }
               AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> exoPlayer?.volume = 0.25f
-              AudioManager.AUDIOFOCUS_GAIN -> exoPlayer?.volume = 1.0f
+              AudioManager.AUDIOFOCUS_GAIN -> {
+                exoPlayer?.volume = 1.0f
+                if (pausedByTransientFocusLoss) {
+                  pausedByTransientFocusLoss = false
+                  resumePlayback()
+                }
+              }
             }
           }
           .build()
@@ -761,6 +826,10 @@ class HackyMusicService : Service() {
   }
 
   override fun onDestroy() {
+    if (noisyReceiverRegistered) {
+      runCatching { unregisterReceiver(becomingNoisyReceiver) }
+      noisyReceiverRegistered = false
+    }
     releaseExoPlayer()
     abandonAudioFocus()
     releaseWakeLock()
