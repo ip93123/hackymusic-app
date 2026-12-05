@@ -152,10 +152,26 @@ object YtMusicClient {
               shelves.add(HomeShelf(id = "shelf_${shelves.size}", title = title, tracks = tracks.take(18)))
             }
           }
+          val shelf = node.optJSONObject("musicShelfRenderer")
+          if (shelf != null) {
+            val title = readText(shelf.optJSONObject("title")).ifBlank { "Quick Picks" }
+            val tracks = mutableListOf<MusicTrack>()
+            val contents = shelf.optJSONArray("contents")
+            if (contents != null) {
+              for (i in 0 until contents.length()) {
+                extractTrackFromMusicItem(contents.optJSONObject(i))?.let { tr ->
+                  if (seenIds.add("${title}:${tr.id}")) tracks.add(tr)
+                }
+              }
+            }
+            if (tracks.isNotEmpty()) {
+              shelves.add(HomeShelf(id = "mshelf_${shelves.size}", title = title, tracks = tracks.take(18)))
+            }
+          }
           val keys = node.keys()
           while (keys.hasNext()) {
             val k = keys.next()
-            if (k != "musicCarouselShelfRenderer") walkShelves(node.opt(k))
+            if (k != "musicCarouselShelfRenderer" && k != "musicShelfRenderer") walkShelves(node.opt(k))
           }
         }
         is JSONArray -> {
@@ -165,11 +181,16 @@ object YtMusicClient {
     }
     walkShelves(json)
 
-    if (shelves.isEmpty()) {
-      // Fallback curated quick picks via YT Music search
-      val fallback = searchSongs("trending pop hip hop official audio 2026")
-      if (fallback.isNotEmpty()) {
-        shelves.add(HomeShelf("quick_picks", "Quick Picks", "Popular right now", fallback.take(16)))
+    if (shelves.size < 2) {
+      val trending = searchSongs("top hits trending songs official audio 2026", limit = 16)
+      if (trending.isNotEmpty()) {
+        shelves.add(HomeShelf("quick_picks", "Quick Picks", "Trending right now", trending))
+      }
+    }
+    if (shelves.size < 3) {
+      val chill = searchSongs("popular chill pop r&b songs official audio", limit = 14)
+      if (chill.isNotEmpty()) {
+        shelves.add(HomeShelf("recommended_vibes", "Recommended for You", "Fresh hits & vibes", chill))
       }
     }
     shelves.take(6)

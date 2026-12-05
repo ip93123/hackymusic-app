@@ -1,8 +1,12 @@
 package com.hackymax.music.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.hackymax.music.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,25 +71,24 @@ fun HomeScreen(
           .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
-        Box(
+        Image(
+          painter = painterResource(id = R.drawable.musica_logo),
+          contentDescription = "Musica",
+          contentScale = ContentScale.Crop,
           modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(HackyColors.Accent, Color(0xFF3B82F6)))),
-          contentAlignment = Alignment.Center
-        ) {
-          MusicNoteGlyph(color = Color.White, modifier = Modifier.size(18.dp))
-        }
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+        )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = "HackyMusic",
+            text = "Musica",
             color = HackyColors.TextPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 21.sp,
+            fontWeight = FontWeight.ExtraBold
           )
           Text(
-            text = if (isSignedIn) "YT Music Synced • Ad-Free" else "Ad-Free • Local + YT Music + Spotify",
+            text = if (isSignedIn) "Account Synced • Ad-Free" else "Ad-Free • Local + YT Music + Spotify",
             color = HackyColors.TextSecondary,
             fontSize = 11.sp
           )

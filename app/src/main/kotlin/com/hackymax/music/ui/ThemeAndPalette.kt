@@ -35,8 +35,8 @@ object HackyColors {
   val Border = Color(0xFF272B3B)
   val TextPrimary = Color(0xFFF6F7FB)
   val TextSecondary = Color(0xFF9EA4B8)
-  val Accent = Color(0xFF63B3FF)
-  val AccentWarm = Color(0xFFFF5E7E)
+  val Accent = Color(0xFFFF3B7F)
+  val AccentWarm = Color(0xFFB52BFF)
   val SpotifyGreen = Color(0xFF1DB954)
 }
 

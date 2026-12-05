@@ -69,7 +69,7 @@ fun StatsWrappedScreen(
   ) {
     item {
       Text(
-        text = "HackyMusic Wrapped",
+        text = "Musica Wrapped",
         color = HackyColors.TextPrimary,
         fontSize = 24.sp,
         fontWeight = FontWeight.Bold,
@@ -206,7 +206,7 @@ fun StatsWrappedScreen(
           contentAlignment = Alignment.Center
         ) {
           Text(
-            "Listen to songs for 20+ seconds to build your personal HackyMusic Wrapped stats!",
+            "Listen to songs for 20+ seconds to build your personal Musica Wrapped stats!",
             color = HackyColors.TextSecondary,
             fontSize = 13.sp
           )

@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
       refreshDbState()
       refreshHome()
       scanLocal()
-      availableUpdate = SelfUpdater.checkForUpdate("1.0.0")
+      availableUpdate = SelfUpdater.checkForUpdate("1.1.0")
     }
 
     LaunchedEffect(hasAudioPermission) {

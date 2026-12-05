@@ -101,7 +101,7 @@ data class MusicPlaylist(
   val name: String,
   val description: String = "",
   val artworkUrl: String? = null,
-  val sourceLabel: String = "HackyMusic",
+  val sourceLabel: String = "Musica",
   val trackCount: Int = 0,
   val createdAtMs: Long = System.currentTimeMillis()
 )

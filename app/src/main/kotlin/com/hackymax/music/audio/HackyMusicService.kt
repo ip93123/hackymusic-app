@@ -530,7 +530,7 @@ class HackyMusicService : Service() {
     val q = st.queue
     if (q.isEmpty()) return
 
-    if (delta < 0 && st.positionMs > 3500L) {
+    if (delta < 0 && (st.positionMs > 3500L || st.currentIndex <= 0)) {
       seekPlayer(0L)
       return
     }
@@ -574,7 +574,7 @@ class HackyMusicService : Service() {
       val b = MediaMetadata.Builder()
         .putString(MediaMetadata.METADATA_KEY_TITLE, track.title)
         .putString(MediaMetadata.METADATA_KEY_ARTIST, track.artist)
-        .putString(MediaMetadata.METADATA_KEY_ALBUM, track.album.ifBlank { "HackyMusic" })
+        .putString(MediaMetadata.METADATA_KEY_ALBUM, track.album.ifBlank { "Musica" })
         .putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs.coerceAtLeast(0L))
       currentArtBitmap?.let { bmp ->
         if (!bmp.isRecycled) {
@@ -614,7 +614,7 @@ class HackyMusicService : Service() {
   private fun ensureChannel() {
     val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (nm.getNotificationChannel(CHANNEL_ID) == null) {
-      val ch = NotificationChannel(CHANNEL_ID, "HackyMusic Playback", NotificationManager.IMPORTANCE_LOW).apply {
+      val ch = NotificationChannel(CHANNEL_ID, "Musica Playback", NotificationManager.IMPORTANCE_LOW).apply {
         setShowBadge(false)
         lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       }
@@ -672,7 +672,7 @@ class HackyMusicService : Service() {
 
     val builder = Notification.Builder(this, CHANNEL_ID)
       .setSmallIcon(R.drawable.ic_stat_music)
-      .setContentTitle(track?.title ?: "HackyMusic")
+      .setContentTitle(track?.title ?: "Musica")
       .setContentText(track?.artist ?: "Ready to play")
       .setContentIntent(openPi)
       .setOngoing(isPlaying)
